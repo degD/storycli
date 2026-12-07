@@ -12,6 +12,7 @@ from tqdm import tqdm
 import argparse
 import dotenv
 import os
+import re
 import requests
 import sys
 
@@ -184,6 +185,20 @@ class StoryCLI:
         return self.status == 0 and self.api.downloadBook(bookId, path)
 
 
+def sanitizeFilename(path: Path) -> Path:
+    """
+    Return `path` with its file name made valid on Windows. Colons become " -"
+    because "name:part" is written to an NTFS alternate data stream, leaving the
+    visible file empty. Other forbidden characters are removed.
+    """
+    name = path.name.replace(":", " -")
+    name = re.sub(r'[<>"/\\|?*\x00-\x1f]', "", name).strip().rstrip(". ")
+    stem = name.split(".", 1)[0].rstrip(" ").upper()
+    if stem in {"CON", "PRN", "AUX", "NUL"} or re.fullmatch(r"(?:COM|LPT)[1-9¹²³]", stem):
+        name = "_" + name
+    return path.with_name(name or "_")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Main CLI command function."""
 
@@ -225,7 +240,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{str(book.id).rjust(10)}  {length.rjust(8)}  {book.title}")
         return 0
 
-    if cli.download(args.download, args.output): # type: ignore
+    output = sanitizeFilename(args.output) if os.name == "nt" else args.output # type: ignore
+    if cli.download(args.download, output): # type: ignore
         return 0
     print(f"error: download failed for book {args.download}", file=sys.stderr)
     return 3
