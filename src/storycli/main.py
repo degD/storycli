@@ -196,7 +196,7 @@ def sanitizeFilename(path: Path) -> Path:
     stem = name.split(".", 1)[0].rstrip(" ").upper()
     if stem in {"CON", "PRN", "AUX", "NUL"} or re.fullmatch(r"(?:COM|LPT)[1-9¹²³]", stem):
         name = "_" + name
-    return path.with_name(name) if name else path
+    return path.with_name(name or "_")
 
 
 def main(argv: list[str] | None = None) -> int:
